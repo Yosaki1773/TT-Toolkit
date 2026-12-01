@@ -8,6 +8,7 @@
 @import './src/features/model-settings/style.css';
 @import './src/features/world-info-ai/style.css';
 @import './src/features/world-info-editor/style.css';
+@import './src/features/world-info-editor/world-picker.css';
 @import './src/features/world-info-editor/detail.css';
 @import './src/features/world-info-images/style.css';
 @import './src/features/world-info-editor/mobile.css';

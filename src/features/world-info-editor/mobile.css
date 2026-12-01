@@ -46,6 +46,17 @@
   .wie-select {
     min-width: 100%;
   }
+  .wie-world-picker {
+    width: 100%;
+    min-width: 0;
+  }
+  .wie-world-input {
+    min-width: 0;
+  }
+  .wie-world-menu {
+    right: 0;
+    max-width: none;
+  }
 
   /* 手机触控目标：删除按钮、宏按键、标签输入多留出横向空间。 */
   .wie-tag-remove {

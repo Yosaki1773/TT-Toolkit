@@ -10,6 +10,7 @@ import { createEntryCards } from './entry-cards.js';
 import { createTagEditor } from './tag-editor.js';
 import { createActionRunner } from '../../ui/run-action.js';
 import { renderSearchAndFilter } from './search-filter.js';
+import { createWorldPicker } from './world-picker.js';
 
 const SOURCE_LABELS = {
     chat: '当前聊天',
@@ -232,18 +233,16 @@ export function mountWorldInfoEditorPage(target, props) {
 
     function renderTopBar() {
         const state = runtime.state;
-        const select = h('select', { className: 'wie-select', attrs: { 'aria-label': '选择世界书' } });
-
-        for (const name of state.worldNames) {
-            const binding = state.activeBindings.find(b => b.name === name);
-            const prefix = binding ? `[${SOURCE_LABELS[binding.source] ?? binding.source}] ` : '';
-            select.append(h('option', { value: name, text: `${prefix}${name}`, selected: name === state.selectedWorld }));
-        }
-
-        select.addEventListener('change', () => {
-            void runNavigating(async () => {
-                await runtime.selectWorld(select.value);
-            });
+        const select = createWorldPicker({
+            worldNames: state.worldNames,
+            activeBindings: state.activeBindings,
+            selectedWorld: state.selectedWorld,
+            sourceLabels: SOURCE_LABELS,
+            onSelect: name => {
+                void runNavigating(async () => {
+                    await runtime.selectWorld(name);
+                });
+            },
         });
 
         const stats = runtime.getStats();

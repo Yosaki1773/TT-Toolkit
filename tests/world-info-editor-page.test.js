@@ -475,6 +475,87 @@ describe('WorldInfoEditorPage', () => {
         }
         finally { unmount(); target.remove(); }
     });
+
+    it('filters worlds as the user types, supports IME and keyboard selection, and restores on escape or blur', async () => {
+        const target = document.body.appendChild(document.createElement('div'));
+        const host = createMockHost();
+        host._store.CharacterBook = {
+            entries: { 10: { uid: 10, comment: '角色专属设定', key: ['主角'], keysecondary: [], selective: false, content: '角色背景', constant: false, disable: false, order: 10 } },
+        };
+        host._store.GlobalNotes = {
+            entries: { 20: { uid: 20, comment: '全局规则', key: ['规则'], keysecondary: [], selective: false, content: '全局', constant: true, disable: false, order: 20 } },
+        };
+        host.listWorldInfoNames.mockReturnValue(['MyLore', 'CharacterBook', 'GlobalNotes']);
+        host.activeWorldInfoBindings.mockReturnValue([
+            { name: 'MyLore', source: 'chat' },
+            { name: 'CharacterBook', source: 'character' },
+        ]);
+        const runtime = new WorldInfoEditorRuntime(host);
+        const unmount = mountWorldInfoEditorPage(target, { runtime, enabled: true, setEnabled: vi.fn() });
+        try {
+            await vi.waitFor(() => expect(target.querySelectorAll('.wie-card')).toHaveLength(2));
+
+            const pickerInput = () => target.querySelector('.wie-world-input');
+            const menuOptions = () => [...target.querySelectorAll('.wie-world-option')];
+            expect(pickerInput().value).toBe('[当前聊天] MyLore');
+
+            // 聚焦展开所有世界书并切入筛选输入；未选直接失焦还原当前值。
+            pickerInput().focus();
+            expect(pickerInput().value).toBe('');
+            expect(menuOptions().map(o => o.dataset.world)).toEqual(['MyLore', 'CharacterBook', 'GlobalNotes']);
+            pickerInput().blur();
+            expect(pickerInput().value).toBe('[当前聊天] MyLore');
+            expect(target.querySelector('.wie-world-menu').hidden).toBe(true);
+
+            // 输入法组合期间不中断/误确认；compositionend 后再筛选。
+            pickerInput().focus();
+            pickerInput().value = 'jue';
+            const composingInput = new Event('input', { bubbles: true });
+            Object.defineProperty(composingInput, 'isComposing', { value: true });
+            pickerInput().dispatchEvent(composingInput);
+            expect(menuOptions()).toHaveLength(3);
+
+            const composingEnter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+            Object.defineProperty(composingEnter, 'isComposing', { value: true });
+            pickerInput().dispatchEvent(composingEnter);
+            expect(runtime.state.selectedWorld).toBe('MyLore');
+
+            pickerInput().value = '当前角色';
+            pickerInput().dispatchEvent(new Event('compositionend', { bubbles: true }));
+            expect(menuOptions().map(o => o.dataset.world)).toEqual(['CharacterBook']);
+
+            // 按 Esc 关闭菜单并还原，不切换世界书。
+            pickerInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            expect(pickerInput().value).toBe('[当前聊天] MyLore');
+            expect(runtime.state.selectedWorld).toBe('MyLore');
+
+            // 打字筛选无匹配时显示空提示，重新输入后可用方向键与回车选中。
+            pickerInput().click();
+            pickerInput().value = '不存在的书';
+            pickerInput().dispatchEvent(new Event('input', { bubbles: true }));
+            expect(menuOptions()).toHaveLength(0);
+            expect(target.querySelector('.wie-world-empty')?.textContent).toContain('未找到匹配的世界书');
+
+            pickerInput().value = 'book';
+            pickerInput().dispatchEvent(new Event('input', { bubbles: true }));
+            expect(menuOptions().map(o => o.dataset.world)).toEqual(['CharacterBook']);
+            pickerInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+            await vi.waitFor(() => expect(runtime.state.selectedWorld).toBe('CharacterBook'));
+            expect(target.querySelector('.wie-world-input').value).toBe('[当前角色] CharacterBook');
+            expect(target.querySelector('.wie-card-title')?.textContent).toBe('角色专属设定');
+
+            // 也可直接点击过滤后的选项切回。
+            pickerInput().focus();
+            pickerInput().value = 'global';
+            pickerInput().dispatchEvent(new Event('input', { bubbles: true }));
+            menuOptions()[0].click();
+
+            await vi.waitFor(() => expect(runtime.state.selectedWorld).toBe('GlobalNotes'));
+            expect(target.querySelector('.wie-world-input').value).toBe('GlobalNotes');
+        }
+        finally { unmount(); target.remove(); }
+    });
 });
 
 describe('WorldInfoEditorPage image separation', () => {
