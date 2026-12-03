@@ -11,6 +11,7 @@ import { createTagEditor } from './tag-editor.js';
 import { createActionRunner } from '../../ui/run-action.js';
 import { renderSearchAndFilter } from './search-filter.js';
 import { createWorldPicker } from './world-picker.js';
+import { createSplitResizer } from './split-resizer.js';
 
 const SOURCE_LABELS = {
     chat: '当前聊天',
@@ -30,6 +31,7 @@ export function mountWorldInfoEditorPage(target, props) {
         zenListScrollTop: 0,
         accordionOpen: false,
         listScrollTop: 0,
+        listWidth: runtime.splitLayout.listWidth,
         formUid: null,
         formRevision: -1,
     };
@@ -45,6 +47,7 @@ export function mountWorldInfoEditorPage(target, props) {
     let disposed = false;
     let noticeSlot;
     let settingsFeedback = [];
+    let splitResizer = null;
     const notices = createNoticeController(syncNotice);
 
     function syncNotice() {
@@ -64,7 +67,7 @@ export function mountWorldInfoEditorPage(target, props) {
         if (disposed) return;
         const { selectedWorld, selectedUid, settings, settingsError } = runtime.state;
         // 书、条目或启用状态真正改变时需要重建；同一编辑区的异步反馈不替换控件。
-        if (!view.enabled || selectedWorld !== view.formWorld || selectedUid !== view.formUid || !isTyping()) {
+        if (!view.enabled || selectedWorld !== view.formWorld || selectedUid !== view.formUid || (!isTyping() && !splitResizer?.isDragging)) {
             render();
             return;
         }
@@ -123,7 +126,7 @@ export function mountWorldInfoEditorPage(target, props) {
     const unsubscribe = runtime.subscribe(() => {
         if (disposed) return;
         const { selectedWorld, selectedUid } = runtime.state;
-        if ((isTyping() || view.zenMode) && selectedWorld === view.formWorld && selectedUid === view.formUid) {
+        if ((isTyping() || view.zenMode || splitResizer?.isDragging) && selectedWorld === view.formWorld && selectedUid === view.formUid) {
             syncLiveStatus();
             return;
         }
@@ -188,6 +191,7 @@ export function mountWorldInfoEditorPage(target, props) {
     // 页面初始化加载
     void run(async () => {
         await runtime.init();
+        if (runtime.splitLayout.error) notices.show(runtime.splitLayout.error, 'warning');
     });
 
     function renderHeader(root) {
@@ -364,6 +368,8 @@ export function mountWorldInfoEditorPage(target, props) {
         if (previousZenList && target.ownerDocument.defaultView.getComputedStyle(previousZenList.parentElement).display !== 'none')
             view.zenListScrollTop = previousZenList.scrollTop;
 
+        splitResizer?.dispose();
+        splitResizer = null;
         target.replaceChildren();
         const root = h('div', { className: `wie-root${view.mobileSubView === 'edit' ? ' wie-edit-view' : ''}` });
         renderHeader(root);
@@ -427,7 +433,15 @@ export function mountWorldInfoEditorPage(target, props) {
         else
             listPane.classList.add('wie-mobile-hidden');
 
-        splitView.append(listPane, detailPane);
+        if (view.listWidth === null) view.listWidth = runtime.splitLayout.listWidth;
+        splitResizer = createSplitResizer(view, width => {
+            void runtime.splitLayout.save(width).catch(error => {
+                if (disposed) return;
+                notices.show(errorMessage(error), 'warning');
+                syncNotice();
+            });
+        });
+        splitView.append(listPane, splitResizer.element, detailPane);
         root.append(splitView);
 
         // 全屏 Zen 写作模式浮层
@@ -436,6 +450,7 @@ export function mountWorldInfoEditorPage(target, props) {
         }
 
         target.append(root);
+        splitResizer.bind(splitView, listPane);
         // 挂载后立即恢复，避免下一帧前的连续重绘把新列表的初始 0 记回状态。
         cardList.scrollTop = view.listScrollTop;
         const zenList = target.querySelector('.wie-zen-entry-list');
@@ -447,6 +462,7 @@ export function mountWorldInfoEditorPage(target, props) {
 
     return () => {
         disposed = true;
+        splitResizer?.dispose();
         notices.dispose();
         unsubscribe();
         target.classList.remove('wie-host');

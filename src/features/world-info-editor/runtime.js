@@ -10,6 +10,7 @@ import {
 } from './schema.js';
 import { filterEntries, statsForEntries, summarizeEntries } from './entry-list.js';
 import { readEntryImageBindingSafe } from '../world-info-images/schema.js';
+import { createSplitLayout } from './split-layout.js';
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
 const SETTINGS_KEY = 'world-info-editor-settings-v1';
@@ -24,6 +25,7 @@ export class WorldInfoEditorRuntime {
         this.revision = 0;
         this.baseline = null;
         this.settingsLoaded = false;
+        this.splitLayout = createSplitLayout(host);
         this.state = {
             worldNames: [], activeBindings: [], selectedWorld: '', worldData: null,
             selectedUid: null, currentDraft: null, dirty: false, saveStatus: 'idle',
@@ -51,6 +53,7 @@ export class WorldInfoEditorRuntime {
     async init() {
         if (!this.settingsLoaded)
             await this.loadSettings();
+        await this.splitLayout.load();
         // 返回页面时不丢弃未保存草稿，但世界书集合与聊天绑定仍要刷新。
         if (this.state.dirty || this.state.saveStatus === 'error') {
             this.state.worldNames = this.host.listWorldInfoNames();
