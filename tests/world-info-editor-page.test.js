@@ -39,6 +39,8 @@ describe('WorldInfoEditorPage', () => {
 
         // 默认未启用时渲染警告提示
         expect(target.textContent).toContain('功能尚未启用');
+        expect(target.querySelector('.feature-header-top h2')?.textContent).toBe('世界书管理');
+        expect(target.querySelector('.feature-header-top .master-toggle input')?.getAttribute('role')).toBe('switch');
         expect(target.querySelector('.master-toggle input[type="checkbox"]').checked).toBe(false);
 
         // 模拟点击启用

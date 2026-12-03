@@ -1,4 +1,4 @@
-import { actionButton, callout, h } from '../../ui/dom.js';
+import { actionButton, callout, featureHeader, h } from '../../ui/dom.js';
 import { errorMessage } from '../../kernel/errors.js';
 import { createNoticeController, noticeBanner } from '../../ui/notice.js';
 import { confirmDanger } from '../../ui/confirm.js';
@@ -191,23 +191,20 @@ export function mountWorldInfoEditorPage(target, props) {
     });
 
     function renderHeader(root) {
-        const toggle = h('input', { type: 'checkbox', checked: view.enabled });
-        toggle.addEventListener('change', () => {
-            const next = toggle.checked;
-            void run(async () => {
-                await props.setEnabled(next);
-                view.enabled = next;
-            });
-        });
-
-        root.append(h('header', { className: 'feature-header' },
-            h('div', {},
-                h('p', { className: 'eyebrow', text: '世界书' }),
-                h('h2', { text: '世界书管理' }),
-                h('p', { text: '查看、检索并编辑世界书条目设定，支持主次关键词与双轨自动保存。' }),
-            ),
-            h('label', { className: 'master-toggle' }, toggle, h('span', { text: view.enabled ? '已启用' : '未启用' })),
-        ))
+        root.append(featureHeader({
+            eyebrow: '世界书',
+            title: '世界书管理',
+            description: '查看、检索并编辑世界书条目设定，支持主次关键词与双轨自动保存。',
+            toggle: {
+                checked: view.enabled,
+                onChange: next => {
+                    void run(async () => {
+                        await props.setEnabled(next);
+                        view.enabled = next;
+                    });
+                },
+            },
+        }));
 
         noticeSlot = h('div');
         syncNotice();
